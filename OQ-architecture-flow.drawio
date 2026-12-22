@@ -1,0 +1,145 @@
+<mxfile host="app.diagrams.net">
+  <diagram id="oq-flow" name="OQ question generator - inputs and outputs">
+    <mxGraphModel dx="1400" dy="1800" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1200" pageHeight="1900" math="0" shadow="0">
+      <root>
+        <mxCell id="0"/>
+        <mxCell id="1" parent="0"/>
+
+        <mxCell id="title" value="&lt;b&gt;OQ question generator: what goes into each service, and what comes out&lt;/b&gt;" style="text;html=1;align=left;verticalAlign=middle;fontSize=16;" vertex="1" parent="1">
+          <mxGeometry x="40" y="0" width="900" height="30" as="geometry"/>
+        </mxCell>
+
+        <mxCell id="bandA" value="Once per procedure revision" style="rounded=1;whiteSpace=wrap;html=1;dashed=1;fillColor=none;strokeColor=#999999;verticalAlign=top;align=left;spacingLeft=12;spacingTop=6;fontStyle=1;fontSize=14;arcSize=3;" vertex="1" parent="1">
+          <mxGeometry x="40" y="40" width="700" height="340" as="geometry"/>
+        </mxCell>
+        <mxCell id="bandT" value="Once per task (and again if its card or a listed procedure changes)" style="rounded=1;whiteSpace=wrap;html=1;dashed=1;fillColor=none;strokeColor=#999999;verticalAlign=top;align=left;spacingLeft=12;spacingTop=6;fontStyle=1;fontSize=14;arcSize=3;" vertex="1" parent="1">
+          <mxGeometry x="40" y="420" width="700" height="340" as="geometry"/>
+        </mxCell>
+        <mxCell id="bandR" value="Every generation run (AWS Step Functions; steps pass record IDs, not text)" style="rounded=1;whiteSpace=wrap;html=1;dashed=1;fillColor=none;strokeColor=#999999;verticalAlign=top;align=left;spacingLeft=12;spacingTop=6;fontStyle=1;fontSize=14;arcSize=3;" vertex="1" parent="1">
+          <mxGeometry x="40" y="800" width="700" height="640" as="geometry"/>
+        </mxCell>
+
+        <mxCell id="a1" value="&lt;b&gt;Upload in the review screen (Streamlit + API Gateway)&lt;/b&gt;&lt;br&gt;&lt;b&gt;In:&lt;/b&gt; a procedure PDF chosen by an admin&lt;br&gt;&lt;b&gt;Out:&lt;/b&gt; the PDF stored in S3 (raw bucket, every version kept)" style="rounded=1;whiteSpace=wrap;html=1;align=left;verticalAlign=middle;spacingLeft=12;fillColor=#FFFFFF;strokeColor=#666666;fontSize=12;arcSize=8;" vertex="1" parent="1">
+          <mxGeometry x="60" y="80" width="660" height="80" as="geometry"/>
+        </mxCell>
+        <mxCell id="a2" value="&lt;b&gt;S3 + EventBridge&lt;/b&gt;&lt;br&gt;&lt;b&gt;In:&lt;/b&gt; the new PDF&lt;br&gt;&lt;b&gt;Out:&lt;/b&gt; a new-file event that starts the parser (procedure code, revision, file location)" style="rounded=1;whiteSpace=wrap;html=1;align=left;verticalAlign=middle;spacingLeft=12;fillColor=#FFFFFF;strokeColor=#666666;fontSize=12;arcSize=8;" vertex="1" parent="1">
+          <mxGeometry x="60" y="180" width="660" height="80" as="geometry"/>
+        </mxCell>
+        <mxCell id="a3" value="&lt;b&gt;Stage 1: parser (ECS Fargate; docling, or Textract for scanned pages)&lt;/b&gt;&lt;br&gt;&lt;b&gt;In:&lt;/b&gt; one procedure PDF&lt;br&gt;&lt;b&gt;Out:&lt;/b&gt; one record per section (ID, heading, pages, text, hash) in DynamoDB; parsed JSON in S3" style="rounded=1;whiteSpace=wrap;html=1;align=left;verticalAlign=middle;spacingLeft=12;fillColor=#FFFFFF;strokeColor=#666666;fontSize=12;arcSize=8;" vertex="1" parent="1">
+          <mxGeometry x="60" y="280" width="660" height="80" as="geometry"/>
+        </mxCell>
+
+        <mxCell id="t1" value="&lt;b&gt;Stage 2: task intake (Lambda + Bedrock)&lt;/b&gt;&lt;br&gt;&lt;b&gt;In:&lt;/b&gt; every page of the task card; the list of procedures on file&lt;br&gt;&lt;b&gt;Out:&lt;/b&gt; task elements, AOC list, exam-form notes, each procedure IN SCOPE or MISSING (DynamoDB)" style="rounded=1;whiteSpace=wrap;html=1;align=left;verticalAlign=middle;spacingLeft=12;fillColor=#FFFFFF;strokeColor=#666666;fontSize=12;arcSize=8;" vertex="1" parent="1">
+          <mxGeometry x="60" y="460" width="660" height="80" as="geometry"/>
+        </mxCell>
+        <mxCell id="t2" value="&lt;b&gt;Stage 3: relevance (Lambda + Bedrock, one call per listed procedure)&lt;/b&gt;&lt;br&gt;&lt;b&gt;In:&lt;/b&gt; the task elements + all sections of one procedure&lt;br&gt;&lt;b&gt;Out:&lt;/b&gt; task map: each section relevant or excluded, with its reason; testable facts with their quotes, checked by code (DynamoDB)" style="rounded=1;whiteSpace=wrap;html=1;align=left;verticalAlign=middle;spacingLeft=12;fillColor=#FFFFFF;strokeColor=#666666;fontSize=12;arcSize=8;" vertex="1" parent="1">
+          <mxGeometry x="60" y="560" width="660" height="80" as="geometry"/>
+        </mxCell>
+        <mxCell id="t3" value="&lt;b&gt;SME confirms the task map (review screen)&lt;/b&gt;&lt;br&gt;&lt;b&gt;In:&lt;/b&gt; relevant and excluded sections, with reasons&lt;br&gt;&lt;b&gt;Out:&lt;/b&gt; confirmed task map v1" style="rounded=1;whiteSpace=wrap;html=1;align=left;verticalAlign=middle;spacingLeft=12;fillColor=#DAE8FC;strokeColor=#6C8EBF;strokeWidth=2;fontSize=12;arcSize=8;" vertex="1" parent="1">
+          <mxGeometry x="60" y="660" width="660" height="80" as="geometry"/>
+        </mxCell>
+
+        <mxCell id="r1" value="&lt;b&gt;Start a run (review screen → API Gateway → Step Functions)&lt;/b&gt;&lt;br&gt;&lt;b&gt;In:&lt;/b&gt; task code, number of questions, difficulty mix&lt;br&gt;&lt;b&gt;Out:&lt;/b&gt; a new run record; the stages below start in order" style="rounded=1;whiteSpace=wrap;html=1;align=left;verticalAlign=middle;spacingLeft=12;fillColor=#FFFFFF;strokeColor=#666666;fontSize=12;arcSize=8;" vertex="1" parent="1">
+          <mxGeometry x="60" y="840" width="660" height="80" as="geometry"/>
+        </mxCell>
+        <mxCell id="r2" value="&lt;b&gt;Stage 4: planner (Lambda + Bedrock; code enforces the rules)&lt;/b&gt;&lt;br&gt;&lt;b&gt;In:&lt;/b&gt; verified facts from the task map + facts already used in the bank + run settings&lt;br&gt;&lt;b&gt;Out:&lt;/b&gt; plan items (fact, section, task element, type, difficulty), or a shortfall note" style="rounded=1;whiteSpace=wrap;html=1;align=left;verticalAlign=middle;spacingLeft=12;fillColor=#FFFFFF;strokeColor=#666666;fontSize=12;arcSize=8;" vertex="1" parent="1">
+          <mxGeometry x="60" y="940" width="660" height="80" as="geometry"/>
+        </mxCell>
+        <mxCell id="r3" value="&lt;b&gt;SME approves the plan (Step Functions waits)&lt;/b&gt;&lt;br&gt;&lt;b&gt;In:&lt;/b&gt; the plan, shown in the review screen&lt;br&gt;&lt;b&gt;Out:&lt;/b&gt; approved or edited plan; the run continues" style="rounded=1;whiteSpace=wrap;html=1;align=left;verticalAlign=middle;spacingLeft=12;fillColor=#DAE8FC;strokeColor=#6C8EBF;strokeWidth=2;fontSize=12;arcSize=8;" vertex="1" parent="1">
+          <mxGeometry x="60" y="1040" width="660" height="80" as="geometry"/>
+        </mxCell>
+        <mxCell id="r4" value="&lt;b&gt;Stage 5: writers (Lambda + Bedrock, one call per plan item, side by side)&lt;/b&gt;&lt;br&gt;&lt;b&gt;In:&lt;/b&gt; full text of one procedure (cited section marked) + task step + plan item + writing rules; procedure text cached across calls&lt;br&gt;&lt;b&gt;Out:&lt;/b&gt; draft question: stem, options A–D, answer, explanation, supporting quote" style="rounded=1;whiteSpace=wrap;html=1;align=left;verticalAlign=middle;spacingLeft=12;fillColor=#FFFFFF;strokeColor=#666666;fontSize=12;arcSize=8;" vertex="1" parent="1">
+          <mxGeometry x="60" y="1140" width="660" height="80" as="geometry"/>
+        </mxCell>
+        <mxCell id="r5" value="&lt;b&gt;Stage 6: QA gate (Lambda: code checks, then small Bedrock judge calls)&lt;/b&gt;&lt;br&gt;&lt;b&gt;In:&lt;/b&gt; the draft question + its procedure text and task step + the other questions in the bank&lt;br&gt;&lt;b&gt;Out:&lt;/b&gt; PASS, or failure codes; one rewrite, then quarantine if it still fails" style="rounded=1;whiteSpace=wrap;html=1;align=left;verticalAlign=middle;spacingLeft=12;fillColor=#FFFFFF;strokeColor=#666666;fontSize=12;arcSize=8;" vertex="1" parent="1">
+          <mxGeometry x="60" y="1240" width="660" height="80" as="geometry"/>
+        </mxCell>
+        <mxCell id="r6" value="&lt;b&gt;Stage 7: export (Lambda, code only)&lt;/b&gt;&lt;br&gt;&lt;b&gt;In:&lt;/b&gt; passed questions + the run record&lt;br&gt;&lt;b&gt;Out:&lt;/b&gt; CSV, quarantine list and scorecard in S3; questions saved as Draft in DynamoDB" style="rounded=1;whiteSpace=wrap;html=1;align=left;verticalAlign=middle;spacingLeft=12;fillColor=#FFFFFF;strokeColor=#666666;fontSize=12;arcSize=8;" vertex="1" parent="1">
+          <mxGeometry x="60" y="1340" width="660" height="80" as="geometry"/>
+        </mxCell>
+
+        <mxCell id="s1" value="&lt;b&gt;Stage 8: SME review (review screen)&lt;/b&gt;&lt;br&gt;&lt;b&gt;In:&lt;/b&gt; each draft question beside its source text&lt;br&gt;&lt;b&gt;Out:&lt;/b&gt; approved, edited (code checks rerun on edits), or rejected with a reason" style="rounded=1;whiteSpace=wrap;html=1;align=left;verticalAlign=middle;spacingLeft=12;fillColor=#DAE8FC;strokeColor=#6C8EBF;strokeWidth=2;fontSize=12;arcSize=8;" vertex="1" parent="1">
+          <mxGeometry x="60" y="1480" width="660" height="80" as="geometry"/>
+        </mxCell>
+        <mxCell id="s2" value="&lt;b&gt;Randomization team&lt;/b&gt;&lt;br&gt;&lt;b&gt;In:&lt;/b&gt; approved questions only, plus stale and retired notices&lt;br&gt;&lt;b&gt;Out:&lt;/b&gt; randomized exams, built in their system" style="rounded=1;whiteSpace=wrap;html=1;align=left;verticalAlign=middle;spacingLeft=12;fillColor=#FFFFFF;strokeColor=#666666;fontSize=12;arcSize=8;" vertex="1" parent="1">
+          <mxGeometry x="60" y="1580" width="660" height="80" as="geometry"/>
+        </mxCell>
+
+        <mxCell id="svcS3" value="&lt;b&gt;Amazon S3&lt;/b&gt;&lt;br&gt;&lt;b&gt;In:&lt;/b&gt; uploaded PDFs, parsed JSON, CSV exports&lt;br&gt;&lt;b&gt;Out:&lt;/b&gt; files on request; every version kept; new-file events" style="rounded=1;whiteSpace=wrap;html=1;align=left;verticalAlign=middle;spacingLeft=12;fillColor=#F5F5F5;strokeColor=#666666;fontSize=12;arcSize=8;" vertex="1" parent="1">
+          <mxGeometry x="820" y="170" width="320" height="100" as="geometry"/>
+        </mxCell>
+        <mxCell id="svcDDB" value="&lt;b&gt;Amazon DynamoDB&lt;/b&gt;&lt;br&gt;&lt;b&gt;In:&lt;/b&gt; records written by each stage&lt;br&gt;&lt;b&gt;Out:&lt;/b&gt; records fetched by key&lt;br&gt;Tables: procedures, procedure_sections, tasks, task_maps, runs, questions" style="rounded=1;whiteSpace=wrap;html=1;align=left;verticalAlign=middle;spacingLeft=12;fillColor=#F5F5F5;strokeColor=#666666;fontSize=12;arcSize=8;" vertex="1" parent="1">
+          <mxGeometry x="820" y="450" width="320" height="120" as="geometry"/>
+        </mxCell>
+        <mxCell id="svcBR" value="&lt;b&gt;Amazon Bedrock via AIC (Claude)&lt;/b&gt;&lt;br&gt;&lt;b&gt;In:&lt;/b&gt; prompt = the stage's rules + the text code selected + the answer format&lt;br&gt;&lt;b&gt;Out:&lt;/b&gt; the filled answer as JSON&lt;br&gt;Never searches for documents itself" style="rounded=1;whiteSpace=wrap;html=1;align=left;verticalAlign=middle;spacingLeft=12;fillColor=#F5F5F5;strokeColor=#666666;fontSize=12;arcSize=8;" vertex="1" parent="1">
+          <mxGeometry x="820" y="820" width="320" height="120" as="geometry"/>
+        </mxCell>
+        <mxCell id="svcML" value="&lt;b&gt;MLflow + CloudWatch&lt;/b&gt;&lt;br&gt;&lt;b&gt;In:&lt;/b&gt; prompt versions, model, tokens, scores, errors&lt;br&gt;&lt;b&gt;Out:&lt;/b&gt; run comparisons, dashboards, alarms" style="rounded=1;whiteSpace=wrap;html=1;align=left;verticalAlign=middle;spacingLeft=12;fillColor=#F5F5F5;strokeColor=#666666;fontSize=12;arcSize=8;" vertex="1" parent="1">
+          <mxGeometry x="820" y="1180" width="320" height="100" as="geometry"/>
+        </mxCell>
+
+        <mxCell id="foundation" value="Built with Terraform: dev, test and prod accounts · private network (VPC endpoints) · KMS encryption · IAM least privilege · Entra ID sign-in" style="rounded=1;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fillColor=#EEEEEE;strokeColor=#666666;fontSize=12;arcSize=10;" vertex="1" parent="1">
+          <mxGeometry x="40" y="1700" width="1100" height="50" as="geometry"/>
+        </mxCell>
+
+        <mxCell id="e1" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=1;strokeColor=#888888;" edge="1" parent="1" source="a1" target="a2">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="e2" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=1;strokeColor=#888888;" edge="1" parent="1" source="a2" target="a3">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="e3" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=1;strokeColor=#888888;" edge="1" parent="1" source="t1" target="t2">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="e4" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=1;strokeColor=#888888;" edge="1" parent="1" source="t2" target="t3">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="e5" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=1;strokeColor=#888888;" edge="1" parent="1" source="r1" target="r2">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="e6" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=1;strokeColor=#888888;" edge="1" parent="1" source="r2" target="r3">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="e7" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=1;strokeColor=#888888;" edge="1" parent="1" source="r3" target="r4">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="e8" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=1;strokeColor=#888888;" edge="1" parent="1" source="r4" target="r5">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="e9" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=1;strokeColor=#888888;" edge="1" parent="1" source="r5" target="r6">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="e10" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=1;strokeColor=#888888;" edge="1" parent="1" source="r6" target="s1">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="e11" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=1;strokeColor=#888888;" edge="1" parent="1" source="s1" target="s2">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+
+        <mxCell id="x1" value="stores PDF" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=1;strokeColor=#888888;dashed=1;fontSize=11;" edge="1" parent="1" source="a1" target="svcS3">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="x2" value="section records" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=1;strokeColor=#888888;dashed=1;fontSize=11;" edge="1" parent="1" source="a3" target="svcDDB">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="x3" value="reads and writes records" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;startArrow=block;startFill=1;endArrow=block;endFill=1;strokeColor=#888888;dashed=1;fontSize=11;" edge="1" parent="1" source="bandT" target="svcDDB">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="x4" value="LLM calls" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;startArrow=block;startFill=1;endArrow=block;endFill=1;strokeColor=#888888;dashed=1;fontSize=11;" edge="1" parent="1" source="bandR" target="svcBR">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="x5" value="logs every call" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=1;strokeColor=#888888;dashed=1;fontSize=11;" edge="1" parent="1" source="r4" target="svcML">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="x6" value="CSV, scorecard" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=1;strokeColor=#888888;dashed=1;fontSize=11;" edge="1" parent="1" source="r6" target="svcS3">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1180" y="1380"/>
+              <mxPoint x="1180" y="220"/>
+            </Array>
+          </mxGeometry>
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>
